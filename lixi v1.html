@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lì Xì Tết Từ Huy</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --gold: #ffd700; --red: #d32f2f; }
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background: #050000; /* Nền đen để pháo hoa rực rỡ */
+            font-family: 'Playfair Display', serif;
+            height: 100vh; width: 100vw; color: #fff;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- CANVAS PHÁO HOA --- */
+        canvas#fireworks-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        /* --- CÂY ĐÀO --- */
+        .tree-container {
+            position: absolute; bottom: -5%; left: 50%; transform: translateX(-50%);
+            width: 100vw; height: 90vh; max-width: 800px;
+            z-index: 5; pointer-events: none;
+            filter: drop-shadow(0 0 15px rgba(255, 105, 180, 0.3)); 
+        }
+
+        /* --- BAO LÌ XÌ --- */
+        #lixi-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; }
+        .lixi-wrapper {
+            position: absolute; width: 42px; height: 68px;
+            transform-origin: top center; animation: sway 3s ease-in-out infinite alternate;
+            cursor: pointer; pointer-events: auto; transition: transform 0.2s;
+        }
+        .lixi-wrapper:hover { transform: scale(1.2) rotate(5deg); z-index: 100;}
+        .lixi-wrapper.disabled { filter: grayscale(100%); cursor: not-allowed; opacity: 0.5; } /* Trạng thái bị khóa */
+        
+        .string { position: absolute; top: -15px; left: 50%; width: 1.5px; height: 15px; background: #ffeb3b; }
+        .envelope {
+            width: 100%; height: 100%;
+            background: linear-gradient(135deg, #f44336, #b71c1c);
+            border: 1px solid #ff8a80; border-radius: 6px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            display: flex; justify-content: center; align-items: center;
+        }
+        .envelope::after { content: "🧧"; font-size: 26px; }
+
+        .lixi-wrapper.opened {
+            opacity: 0; pointer-events: none; transform: translateY(50px) scale(0.5); transition: all 0.5s;
+        }
+
+        /* --- UI --- */
+        #welcome-board {
+            position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 20; text-align: center;
+            background: rgba(30, 0, 0, 0.9); padding: 35px; border-radius: 20px;
+            border: 2px solid var(--gold); box-shadow: 0 0 50px rgba(255, 215, 0, 0.2);
+            width: 85%; max-width: 350px; backdrop-filter: blur(5px);
+        }
+        h1 { font-family: 'Dancing Script'; color: var(--gold); font-size: 3rem; margin: 0 0 15px; }
+        input {
+            padding: 12px; width: 100%; border: 2px solid var(--gold); box-sizing: border-box;
+            background: #fff; border-radius: 10px; text-align: center; font-size: 16px; 
+            margin-bottom: 20px; color: #b71c1c; font-weight: bold; outline: none;
+        }
+        button.btn-start {
+            width: 100%; padding: 12px; background: linear-gradient(45deg, #d32f2f, #ff6f00);
+            color: #fff; border: none; font-weight: bold; cursor: pointer; border-radius: 10px; 
+            font-size: 18px; box-shadow: 0 5px 15px rgba(255, 69, 0, 0.4);
+        }
+
+        /* POPUP KẾT QUẢ */
+        #result-modal {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 85%; max-width: 380px;
+            background: linear-gradient(135deg, #b71c1c 0%, #4a0000 100%);
+            padding: 5px; border-radius: 20px; box-shadow: 0 0 60px rgba(255, 215, 0, 0.8);
+            z-index: 100; animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .modal-inner {
+            background: rgba(0,0,0,0.2); border: 2px solid var(--gold);
+            border-radius: 15px; padding: 25px 20px; text-align: center;
+        }
+        .modal-title { color: var(--gold); font-family: 'Dancing Script'; font-size: 2.2rem; margin: 0; }
+        .receiver { color: #ffcdd2; font-size: 1rem; margin: 10px 0; font-style: italic; }
+        .money { font-size: 3.5rem; color: #fff176; font-weight: bold; margin: 15px 0; text-shadow: 2px 2px 0 #b71c1c; }
+        .wish { color: #fff; font-size: 1.1rem; line-height: 1.5; margin-bottom: 20px; padding-top: 15px; border-top: 1px dashed rgba(255,255,255,0.3); }
+        .btn-close {
+            background: #fff; color: #b71c1c; border: none; padding: 10px 30px;
+            border-radius: 50px; font-weight: bold; font-size: 16px; cursor: pointer;
+        }
+        #overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 99; }
+
+        @keyframes sway { from { transform: rotate(3deg); } to { transform: rotate(-3deg); } }
+        @keyframes popIn { from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <canvas id="fireworks-canvas"></canvas>
+
+    <div id="welcome-board">
+        <h1>✨ Tết Rực Rỡ ✨</h1>
+        <p style="color: #ffcc00; margin-bottom: 20px;">Lì xì may mắn từ Huy</p>
+        <input type="text" id="username" placeholder="Nhập tên của bạn..." autocomplete="off">
+        <button class="btn-start" onclick="startGame()">KHAI XUÂN ĐÓN LỘC</button>
+    </div>
+
+    <div class="tree-container">
+        <svg class="real-tree" viewBox="0 0 800 800" preserveAspectRatio="xMidYBottom">
+            <defs>
+                <radialGradient id="flowerGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%">
+                    <stop offset="0%" style="stop-color:#fff0f5;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#ff4081;stop-opacity:1" />
+                </radialGradient>
+                <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#3e2723;stop-opacity:1" />
+                    <stop offset="40%" style="stop-color:#5d4037;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:#3e2723;stop-opacity:1" />
+                </linearGradient>
+            </defs>
+            <path d="M400,800 Q350,700 380,600 Q280,500 250,400 Q200,300 220,200 M380,600 Q450,550 500,600 Q550,650 600,620 M380,600 Q420,500 400,400 Q450,350 500,380 Q550,400 580,350 M400,400 Q350,350 300,380 Q250,400 200,350 M300,380 Q280,300 300,250 M400,400 Q420,300 380,250 M500,380 Q520,300 550,250 M250,400 Q180,380 150,420" 
+                  stroke="url(#trunkGrad)" stroke-width="15" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M220,200 Q200,180 180,190 M220,200 Q240,170 260,180 M300,250 Q280,220 260,230 M300,250 Q320,220 340,230 M380,250 Q360,220 340,230 M380,250 Q400,220 420,230 M550,250 Q530,220 510,230 M550,250 Q570,220 590,230 M580,350 Q600,330 620,340 M150,420 Q120,400 100,410 M600,620 Q620,600 640,610"
+                  stroke="#4e342e" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <g id="flowers"></g>
+        </svg>
+        <div id="lixi-layer"></div>
+    </div>
+
+    <div id="overlay"></div>
+    <div id="result-modal">
+        <div class="modal-inner">
+            <h2 class="modal-title">Lộc Xuân</h2>
+            <div class="receiver">Gửi tới: <span id="res-name"></span></div>
+            <div class="money" id="res-money"></div>
+            <div class="wish" id="res-wish"></div>
+            <button class="btn-close" onclick="closePopup()">Cảm ơn Huy nhé! ❤️</button>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGIC GAME & CẤU HÌNH ---
+        const PRIZES = [
+            { val: "10.000đ", w: 50 }, { val: "20.000đ", w: 30 },
+            { val: "50.000đ", w: 15 }, { val: "100.000đ", w: 5 }
+        ];
+        const WISHES = [
+            "Huy chúc bạn năm mới rực rỡ, tiền vào như nước!",
+            "Chúc bạn luôn cười tươi như hoa, vạn sự như ý.",
+            "Huy chúc bạn sự nghiệp thăng tiến, tình duyên phơi phới!",
+            "Năm mới bớt âu lo, sống vui vẻ mỗi ngày bạn nhé!",
+            "Tiền đầy túi, tình đầy tim, chúc bạn năm mới đại thắng!"
+        ];
+        const TREE_NODES = [
+            {x:180,y:190}, {x:260,y:180}, {x:220,y:200}, {x:260,y:230}, {x:340,y:230}, 
+            {x:300,y:250}, {x:420,y:230}, {x:380,y:250}, {x:510,y:230}, {x:590,y:230}, 
+            {x:550,y:250}, {x:620,y:340}, {x:580,y:350}, {x:100,y:410}, {x:150,y:420},
+            {x:640,y:610}, {x:600,y:620}, {x:500,y:600}, {x:200,y:350}, {x:300,y:380}
+        ];
+        
+        let currentUser = "";
+        let isOpening = false; // Cờ khóa click
+
+        function startGame() {
+            const input = document.getElementById('username');
+            const name = input.value.trim();
+            if(!name) { input.focus(); return; }
+            
+            currentUser = name;
+            document.getElementById('welcome-board').style.display = 'none';
+
+            // --- KIỂM TRA LỊCH SỬ (Anti-Cheat 1) ---
+            const history = localStorage.getItem('tet_huy_2025_' + currentUser);
+            
+            if(history) {
+                // Nếu đã chơi rồi => Hiện thông báo và hiện lại kết quả cũ
+                const data = JSON.parse(history);
+                alert("Chào " + currentUser + ", bạn đã nhận lì xì rồi nhé! Đây là kết quả của bạn.");
+                showResult(data.money, data.wish);
+                // Không render lì xì nữa để tránh bấm lại
+                renderScene(false); 
+            } else {
+                // Nếu chưa chơi => Cho phép chơi
+                renderScene(true);
+            }
+        }
+
+        function renderScene(allowPlay) {
+            const fGroup = document.getElementById('flowers');
+            const lLayer = document.getElementById('lixi-layer');
+            
+            TREE_NODES.forEach(p => {
+                // Vẽ hoa (Trang trí)
+                for(let k=0; k<5; k++) {
+                    let c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    c.setAttribute("cx", p.x + (Math.random()*30-15)); c.setAttribute("cy", p.y + (Math.random()*30-15));
+                    c.setAttribute("r", Math.random()*3+3); c.setAttribute("fill", "url(#flowerGrad)");
+                    fGroup.appendChild(c);
+                }
+                
+                // Chỉ vẽ lì xì nếu được phép chơi
+                if(allowPlay && Math.random() > 0.2) {
+                    let lx = document.createElement('div'); lx.className = 'lixi-wrapper';
+                    lx.style.left = (p.x/800*100) + "%"; lx.style.top = (p.y/800*100) + "%";
+                    lx.style.animationDelay = Math.random()*2 + "s";
+                    lx.innerHTML = '<div class="string"></div><div class="envelope"></div>';
+                    lx.onclick = function(){ openLixi(this) };
+                    lLayer.appendChild(lx);
+                }
+            });
+        }
+
+        function openLixi(el) {
+            // --- CƠ CHẾ KHÓA 1 LẦN CHỌN (Anti-Cheat 2) ---
+            
+            // 1. Nếu đang mở hoặc đã bị disable thì chặn
+            if(isOpening || el.classList.contains('disabled')) return;
+            
+            // 2. Khóa ngay lập tức
+            isOpening = true; 
+            
+            // 3. Vô hiệu hóa tất cả các bao lì xì khác (Visual feedback)
+            const allLixi = document.querySelectorAll('.lixi-wrapper');
+            allLixi.forEach(lx => {
+                if(lx !== el) lx.classList.add('disabled');
+            });
+
+            // 4. Xử lý mở bao hiện tại
+            el.classList.add('opened');
+            
+            // Bắn pháo hoa chúc mừng
+            fireMultipleFireworks();
+
+            // Random kết quả
+            let totalW = PRIZES.reduce((a,b)=>a+b.w,0); let r=Math.random()*totalW;
+            let prize = PRIZES[0].val;
+            for(let p of PRIZES) { if(r<p.w){prize=p.val; break;} r-=p.w; }
+            let wish = WISHES[Math.floor(Math.random()*WISHES.length)];
+
+            // 5. LƯU KẾT QUẢ VĨNH VIỄN (Anti-Cheat 3)
+            localStorage.setItem('tet_huy_2025_' + currentUser, JSON.stringify({money: prize, wish: wish}));
+
+            setTimeout(() => {
+                showResult(prize, wish);
+            }, 800);
+        }
+
+        function showResult(money, wish) {
+            document.getElementById('res-name').innerText = currentUser;
+            document.getElementById('res-money').innerText = money;
+            document.getElementById('res-wish').innerText = wish;
+            document.getElementById('overlay').style.display='block';
+            document.getElementById('result-modal').style.display='block';
+        }
+
+        function closePopup() {
+            // Đóng popup nhưng không reset game (để chặn chọn lại)
+            document.getElementById('result-modal').style.display='none';
+            document.getElementById('overlay').style.display='none';
+        }
+
+        // --- PHÁO HOA NỔ TUNG ---
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, fireworks = [], particles = [];
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+        function random(min, max) { return Math.random() * (max - min) + min; }
+
+        class Firework {
+            constructor(tx, ty) {
+                this.x = width/2; this.y = height; this.tx = tx; this.ty = ty;
+                this.distToTarget = Math.sqrt(Math.pow(tx - this.x, 2) + Math.pow(ty - this.y, 2));
+                this.distanceTraveled = 0; this.coordinates = []; this.coordinateCount = 3;
+                while(this.coordinateCount--) { this.coordinates.push([this.x, this.y]); }
+                this.angle = Math.atan2(ty - height, tx - width/2);
+                this.speed = 2; this.acceleration = 1.05; this.brightness = random(50, 70);
+            }
+            update(index) {
+                this.coordinates.pop(); this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.acceleration;
+                let vx = Math.cos(this.angle) * this.speed, vy = Math.sin(this.angle) * this.speed;
+                this.distanceTraveled = Math.sqrt(Math.pow(this.x - width/2, 2) + Math.pow(this.y - height, 2));
+                if(this.distanceTraveled >= this.distToTarget) {
+                    createParticles(this.tx, this.ty); fireworks.splice(index, 1);
+                } else { this.x += vx; this.y += vy; }
+            }
+            draw() {
+                ctx.beginPath(); ctx.moveTo(this.coordinates[this.coordinates.length-1][0], this.coordinates[this.coordinates.length-1][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = 'hsl(' + random(0, 360) + ', 100%, ' + this.brightness + '%)'; ctx.stroke();
+            }
+        }
+        function createParticles(x, y) {
+            let count = 40; while(count--) particles.push(new Particle(x, y));
+        }
+        class Particle {
+            constructor(x, y) {
+                this.x = x; this.y = y; this.coordinates = []; this.coordinateCount = 5;
+                while(this.coordinateCount--) this.coordinates.push([this.x, this.y]);
+                this.angle = random(0, Math.PI * 2); this.speed = random(1, 10);
+                this.friction = 0.95; this.gravity = 1; this.hue = random(0, 360); this.alpha = 1; this.decay = random(0.015, 0.03);
+            }
+            update(index) {
+                this.coordinates.pop(); this.coordinates.unshift([this.x, this.y]);
+                this.speed *= this.friction; this.x += Math.cos(this.angle) * this.speed; this.y += Math.sin(this.angle) * this.speed + this.gravity;
+                this.alpha -= this.decay; if(this.alpha <= this.decay) particles.splice(index, 1);
+            }
+            draw() {
+                ctx.beginPath(); ctx.moveTo(this.coordinates[this.coordinates.length-1][0], this.coordinates[this.coordinates.length-1][1]);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = 'hsla(' + this.hue + ', 100%, 60%, ' + this.alpha + ')'; ctx.stroke();
+            }
+        }
+        function fireMultipleFireworks() {
+            for(let i=0; i<5; i++) setTimeout(() => fireworks.push(new Firework(random(width/4, width*3/4), random(height/4, height/2))), i*300);
+        }
+        function loop() {
+            requestAnimationFrame(loop);
+            ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; ctx.fillRect(0, 0, width, height);
+            ctx.globalCompositeOperation = 'lighter';
+            let i = fireworks.length; while(i--) { fireworks[i].draw(); fireworks[i].update(i); }
+            let j = particles.length; while(j--) { particles[j].draw(); particles[j].update(j); }
+            if(Math.random() < 0.03) fireworks.push(new Firework(random(0, width), random(0, height/2)));
+        }
+        loop();
+    </script>
+</body>
+</html>
